@@ -5,6 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0a12">
 <title>Boxing Day</title>
+<meta name="description" content="Pull on the gloves and take on five Boxing Day bruisers. A first-person boxing game you can play free in your browser.">
+<link rel="canonical" href="https://grizzlypeaksoftware.github.io/boxing-day/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Boxing Day">
+<meta property="og:title" content="Boxing Day: first-person boxing">
+<meta property="og:description" content="Pull on the gloves and take on five Boxing Day bruisers. A first-person boxing game you can play free in your browser.">
+<meta property="og:url" content="https://grizzlypeaksoftware.github.io/boxing-day/">
+<meta property="og:image" content="https://grizzlypeaksoftware.github.io/boxing-day/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Good King Wence, a boxer in a gold crown and gold gloves, squares up in the ring">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Boxing Day">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23cf303c' d='M18 40V20C18 9 27 5 37 5s18 7 18 18c0 9-5 13-7 17zM18 36c-9-2-13-9-10-15 3-5 9-3 10 2z'/%3E%3Cpath fill='%23fff3df' d='M18 45h31v14H18z'/%3E%3Cpath stroke='%238d1420' stroke-width='3' fill='none' d='M28 24h18'/%3E%3C/svg%3E">
 <style>
 :root{--red:#CF303C;--gold:#F2B33D;--cream:#FFF3DF;--ink:#0a0a12;--steel:#8fa3bd;
@@ -517,7 +532,15 @@ function solve(o,p,g){const B=[],sc=M.chain(M.t(p.px,.98+p.py,p.pz),M.ry(p.spin)
  return{B,skin:B.map((b,i)=>i===4?b:M.mul(b,g.inv[i])),hands,head:M.pt(B[4],[0,.085,.02]),headM:B[4]}}
 /* ============ sound: everything below is synthesised ============ */
 const A={ctx:null,on:true,
- init(){if(this.ctx){if(this.ctx.state!=="running")this.ctx.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.start(new C());},
+ init(){if(!this.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;this.session();this.start(new C())}this.wake()},
+ /* iPhones treat web audio as sound effects and silence it with the ring switch. Say it is media; older ones need a silent track playing instead */
+ session(){const s=navigator.audioSession;if(s){try{s.type=this.on?"playback":"ambient"}catch(e){}return}
+  if(!/iP(hone|ad|od)/.test(navigator.userAgent)&&!(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1))return;
+  if(!this.hush){const n=4000,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),t=(o,x)=>{for(let i=0;i<4;i++)b[o+i]=x.charCodeAt(i)};t(0,"RIFF");d.setUint32(4,36+n,true);t(8,"WAVE");t(12,"fmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);t(36,"data");d.setUint32(40,n,true);
+   this.hush=new Audio(URL.createObjectURL(new Blob([b],{type:"audio/wav"})));this.hush.loop=true;this.hush.setAttribute("playsinline","")}
+  if(this.on&&!document.hidden){const p=this.hush.play();if(p)p.catch(()=>{})}else this.hush.pause()},
+ /* called from every tap: iOS only lets sound start, or restart after a call or app switch, from inside one */
+ wake(){const c=this.ctx;if(!c||G.paused||document.hidden)return;if(this.hush&&this.hush.paused)this.session();if(c.state==="running")return;const p=c.resume();if(p)p.catch(()=>{});const s=c.createBufferSource();s.buffer=c.createBuffer(1,1,c.sampleRate);s.connect(c.destination);s.start()},
  start(c){this.ctx=c;const lim=c.createDynamicsCompressor();lim.threshold.value=-9;lim.ratio.value=8;lim.attack.value=.002;lim.release.value=.16;
   this.master=c.createGain();this.master.gain.value=this.on?.9:0;lim.connect(this.master).connect(c.destination);this.out=lim;
   const n=c.sampleRate*1.3|0,ir=c.createBuffer(2,n,c.sampleRate);for(let k=0;k<2;k++){const d=ir.getChannelData(k);let lp=0;for(let i=0;i<n;i++){const t=i/n;lp+=(random()*2-1-lp)*(.55-.42*t);d[i]=lp*pow3(1-t)*(i<c.sampleRate*.012?.2:1)}}
@@ -555,7 +578,7 @@ const A={ctx:null,on:true,
  claps(n,dur){if(!this.ctx)return;for(let i=0;i<n;i++)this.nz("bandpass",rnd(900,1900),rnd(700,1200),1.4,rnd(.02,.07),.001,.028,rnd(dur),this.rev)},
  mood(v){if(!this.ctx)return;const t=this.ctx.currentTime;this.crowdG.gain.setTargetAtTime(.34+.12*v,t,.4);this.cheerG.gain.setTargetAtTime(v*.85,t,.35)},
  daze(on){if(!this.ctx)return;this.crowdF.frequency.setTargetAtTime(on?330:2600,this.ctx.currentTime,on?.04:.8)},
- mute(m){this.on=!m;if(this.ctx)this.master.gain.setTargetAtTime(m?0:.9,this.ctx.currentTime,.02)}};
+ mute(m){this.on=!m;if(this.ctx)this.session();if(this.ctx)this.master.gain.setTargetAtTime(m?0:.9,this.ctx.currentTime,.02)}};
 
 /* ============ the opponent's body language ============ */
 const PZ={lx:.14,ly:1.39,lz:.37,rx:-.14,ry:1.43,rz:.27,lpx:.45,lpy:-1,lpz:-.1,rpx:-.45,rpy:-1,rpz:-.1,lr:1.1,rr:1.1,px:0,py:0,pz:0,yaw:-.36,pitch:.1,roll:0,hy:-.04,hp:.08,hr:0,tip:0,tz:0,spin:0,brow:.35,mouth:0,wide:0,shut:0};
@@ -930,19 +953,19 @@ function choose(i){G.i=i;want(i);O=newO(i);const o=O.o;$("tname").textContent=o.
 function menu(){clearOverlays();G.mode="title";G.paused=false;G.t=0;P=null;parts=[];hudOn(false);show("title");picks();choose(G.i)}
 const TAPE=[[2,1,2,1],[2,5,3,3],[3,3,3,4],[5,2,5,3],[5,4,5,5]];
 function picks(){$("pick").innerHTML="";ROSTER.forEach((o,i)=>{const b=document.createElement("button");const n=document.createElement("span");n.textContent=o.short.replace("THE ","");b.append(n);if(G.won.includes(o.short)){b.className="won";b.setAttribute("aria-label",o.short+", beaten");n.textContent="✓ "+n.textContent}b.onclick=()=>{A.init();choose(i)};$("pick").append(b);mugIn(i)})}
-function pause(v){if(v&&!["fight","pdown","odown","intro","rise","orise"].includes(G.mode))return;G.paused=v;P&&(P.block=false);show(v?"paused":null);if(A.ctx)A.ctx[v?"suspend":"resume"]()}
+function pause(v){if(v&&!["fight","pdown","odown","intro","rise","orise"].includes(G.mode))return;G.paused=v;P&&(P.block=false);show(v?"paused":null);if(A.ctx){if(v)A.ctx.suspend();else A.wake()}}
 function act(a,on){if(["slipL","slipR","duck","lean","block"].includes(a))defend(a,on);else if(on)punch(a)}
 const MAP={KeyF:"jab",KeyD:"lhook",KeyS:"lupper",KeyJ:"cross",KeyK:"rhook",KeyL:"rupper",Digit1:"jab",Digit2:"cross",Digit3:"lhook",Digit4:"rhook",Digit5:"lupper",Digit6:"rupper",ArrowLeft:"slipL",ArrowRight:"slipR",ArrowDown:"duck",ArrowUp:"lean",Space:"block"};
 addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;if((e.code==="KeyP"||e.code==="Escape")&&P&&$("how").classList.contains("hide")){pause(!G.paused);return}if(e.code==="KeyM"){$("bmute").click();return}const a=MAP[e.code];if(a&&P&&!G.paused&&["fight","pdown","intro","odown","rise","orise"].includes(G.mode)){e.preventDefault();if(!e.repeat)act(a,true)}});
 addEventListener("keyup",e=>{if(MAP[e.code]==="block"&&P)defend("block",false)});
 for(const b of document.querySelectorAll("#deck [data-a]")){const a=b.dataset.a;b.addEventListener("pointerdown",e=>{e.preventDefault();A.init();b.classList.add("dn");try{b.setPointerCapture(e.pointerId)}catch(x){}if(P)act(a,true)});const up=()=>{b.classList.remove("dn");if(a==="block"&&P)defend("block",false)};b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);b.addEventListener("contextmenu",e=>e.preventDefault())}
 let sw=null;cv.addEventListener("pointerdown",e=>{if(!sw)sw={x:e.clientX,y:e.clientY,id:e.pointerId}});cv.addEventListener("pointermove",e=>{if(!sw||sw.id!==e.pointerId||!P)return;const x=e.clientX-sw.x,y=e.clientY-sw.y;if(max(abs(x),abs(y))>26){act(abs(x)>abs(y)?(x<0?"slipL":"slipR"):y>0?"duck":"lean",true);sw=null}});for(const ev of["pointerup","pointercancel"])addEventListener(ev,e=>{if(sw&&sw.id===e.pointerId)sw=null});
-for(const ev of["touchend","pointerup","keydown"])addEventListener(ev,()=>{if(A.ctx&&!G.paused&&A.ctx.state!=="running")A.ctx.resume()});
+for(const ev of["touchend","pointerup","click","keydown"])addEventListener(ev,()=>A.wake(),true);
 document.addEventListener("touchmove",e=>{if(!e.target.closest("#how"))e.preventDefault()},{passive:false});document.addEventListener("gesturestart",e=>e.preventDefault());
 $("bfight").onclick=startBout;$("bnext").onclick=()=>{show(null);startRound()};$("bagain").onclick=()=>{if(G.win&&G.i<ROSTER.length-1)G.i++;startBout()};$("bmenu").onclick=menu;$("bquit").onclick=()=>{pause(false);menu()};$("bres").onclick=()=>pause(false);$("bpause").onclick=()=>pause(true);
 let back="title";$("bhow").onclick=()=>{back="title";show("how")};$("bhow2").onclick=()=>{back="paused";show("how")};$("bclose").onclick=()=>show(back);
 $("bmute").onclick=()=>{A.mute(A.on);$("wav").setAttribute("d",A.on?"M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11":"M16 9l5 6M21 9l-5 6");$("bmute").blur()};
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(P)pause(true)}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(P)pause(true);if(A.ctx)A.ctx.suspend();if(A.hush)A.hush.pause()}else A.wake()});
 const setLink=u=>{u=(u||"").trim().split(/\s+/)[0];if(/^https?:\/\//.test(u))$("watch").href=u};setLink(STREAM_LINK);if(location.protocol.startsWith("http"))fetch("stream-link.txt",{cache:"no-store"}).then(r=>r.ok?r.text():"").then(setLink).catch(()=>{});
 picks();choose(0);hudOn(false);
 show("title");addEventListener("resize",()=>{dirty=1;for(const s of["title","rest","over"])if(!$(s).classList.contains("hide"))show(s)});requestAnimationFrame(t=>{last=t;frame(t)});
